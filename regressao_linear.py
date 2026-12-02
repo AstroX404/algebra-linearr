@@ -1,8 +1,10 @@
 # Software de Cálculo Numérico - Regressão Linear Simples, Quadrática e Exponencial
-# Método (conforme a aula de Determinantes e SEL):
-#   1) monta o sistema linear das equações normais;
-#   2) resolve o sistema pela Regra de Cramer, x_j = det_j / det(A);
-#   3) os determinantes são calculados por 2x2 (ad - bc) e Sarrus (3x3).
+# Fórmulas conforme a aula de Determinantes e SEL (numeração do rodapé dos slides):
+#   - determinante 2x2 (slide 3) e Regra de Sarrus 3x3 (slide 4);
+#   - Regra de Cramer: x_j = det_j / det(A) (slide 16);
+#   - Regressão Linear Simples: sistema do slide 22;
+#   - Regressão Exponencial: sistema com ln(y) e a = e^A (slide 25);
+#   - Regressão Quadrática: sistema 3x3 (slide 29) com as linhas divididas (slide 30).
 
 from decimal import Decimal, getcontext, InvalidOperation
 import tkinter as tk
@@ -13,7 +15,7 @@ matplotlib.use("TkAgg")
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
-# casas significativas das operações com Decimal
+# casas significativas das operações com decimal
 getcontext().prec = 28
 
 MODELOS = {
@@ -23,7 +25,7 @@ MODELOS = {
 }
 
 
-# transforma um ponto em texto, ex.: '(1,2)', em (Decimal('1'), Decimal('2'))
+# transforma um ponto em texto
 def ler_ponto(texto):
     try:
         coordenadas = [Decimal(c) for c in texto.strip("()").split(",")]
@@ -34,18 +36,14 @@ def ler_ponto(texto):
     if not all(c.is_finite() for c in coordenadas):
         raise ValueError(f"Ponto inválido: '{texto}'. NaN e infinito não são aceitos.")
     return tuple(coordenadas)
-
-
-# regras de entrada de dados: exatamente n pontos separados por espaço
+# regras de entrada de dados
 def ler_pontos(texto, n):
     pedacos = texto.split()
     if len(pedacos) != n:
         raise ValueError(f"Informe exatamente {n} pontos, ex.: (1,2) (3,4) (2,2).")
     return [ler_ponto(p) for p in pedacos]
 
-
-# ---------------------------------------------------------------- somatórios
-# soma de x^k (o x^0 vale 1 para não dar erro com x = 0)
+# somatórios
 def soma_x(xs, k):
     total = Decimal(0)
     for x in xs:
@@ -54,7 +52,6 @@ def soma_x(xs, k):
         else:
             total += x ** k
     return total
-
 
 # soma de (x^k . y)
 def soma_xy(xs, ys, k):
@@ -66,14 +63,13 @@ def soma_xy(xs, ys, k):
             total += (xs[i] ** k) * ys[i]
     return total
 
-
-# ---------------------------------------------------------------- determinantes
-# 2x2: produto da diagonal principal menos o da diagonal secundária
+# determinantes
+# 2x2: produto da diagonal principal menos o da diagonal secundaria
 def det_2x2(m):
     return m[0][0] * m[1][1] - m[0][1] * m[1][0]
 
 
-# 3x3: regra de Sarrus
+# 3x3: regra de sarrus
 def det_3x3(m):
     return (m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] + m[0][2] * m[1][0] * m[2][1]
             - (m[0][2] * m[1][1] * m[2][0] + m[0][0] * m[1][2] * m[2][1] + m[0][1] * m[1][0] * m[2][2]))
@@ -85,8 +81,7 @@ def determinante(m):
     return det_3x3(m)
 
 
-# Regra de Cramer: x_j = det_j / det(A)
-# det_j é o determinante de A com a coluna j trocada pelos termos independentes B
+# regra de cramer : x_j = det_j / det(A)
 def cramer(A, B):
     n = len(B)
     det_A = determinante(A)
@@ -106,7 +101,8 @@ def cramer(A, B):
     return solucao
 
 
-# ---------------------------------------------------------------- regressões
+# regressões
+# Regressão Linear Simples:
 # na + (Σx)b = Σy
 # (Σx)a + (Σx²)b = Σxy
 def regressao_linear(xs, ys):
@@ -117,7 +113,7 @@ def regressao_linear(xs, ys):
     return cramer(A, B)
 
 
-# o sistema 3x3 da regressão quadrática
+# Regressão Quadrática: sistema 3x3 com Σx, Σx², Σx³ e Σx⁴
 def regressao_quadratica(xs, ys):
     n = len(xs)
     A = [[Decimal(n), soma_x(xs, 1), soma_x(xs, 2)],
@@ -125,8 +121,8 @@ def regressao_quadratica(xs, ys):
          [soma_x(xs, 2), soma_x(xs, 3), soma_x(xs, 4)]]
     B = [soma_xy(xs, ys, 0), soma_xy(xs, ys, 1), soma_xy(xs, ys, 2)]
 
-    # para evitar overflow, divide cada linha pelo coeficiente de c (slide 30)
-    # (só divide se esse coeficiente não for zero)
+    # divide a 1ª linha por Σx², a 2ª por Σx³
+    # e a 3ª por Σx⁴ (só divide se esse valor nao for zero)
     for i in range(3):
         divisor = A[i][2]
         if divisor != 0:
@@ -137,8 +133,9 @@ def regressao_quadratica(xs, ys):
     return cramer(A, B)
 
 
-# y = a.e^(bx): aplica ln nos dois lados e usa o mesmo sistema da linear
-# nA + (Σx)b = Σln(y)  e  a = e^A
+# Regressão Exponencial: y = a.e^(bx)
+# nA + (Σx)b = Σln(y)
+# (Σx)A + (Σx²)b = Σ(x.ln(y))  e  a = e^A
 def regressao_exponencial(xs, ys):
     for y in ys:
         if y <= 0:
@@ -156,7 +153,7 @@ def calcular_coeficientes(opcao, xs, ys):
     return regressao_exponencial(xs, ys)
 
 
-# valor do modelo em x
+#valor do modelo em x
 def valor_modelo(opcao, coef, x):
     if opcao == 1:
         return coef[0] + coef[1] * x
@@ -165,23 +162,9 @@ def valor_modelo(opcao, coef, x):
     return coef[0] * (coef[1] * x).exp()
 
 
-# coeficiente de determinação (quanto mais perto de 1, melhor o ajuste)
-def calcular_r2(opcao, coef, xs, ys):
-    media = sum(ys) / len(ys)
-    ss_res = Decimal(0)
-    ss_tot = Decimal(0)
-    for i in range(len(xs)):
-        ss_res += (ys[i] - valor_modelo(opcao, coef, xs[i])) ** 2
-        ss_tot += (ys[i] - media) ** 2
-    if ss_tot == 0:
-        return Decimal(1)
-    return 1 - ss_res / ss_tot
-
-
-# ---------------------------------------------------------------- equação em texto
+#equação em texto
 def fmt(numero):
     return f"{numero:.4f}"
-
 
 def sinal(numero):
     return "-" if numero < 0 else "+"
@@ -214,7 +197,6 @@ class App:
 
         self.opcao = tk.IntVar(value=1)
         self.texto_equacao = tk.StringVar(value="Equação: -")
-        self.texto_r2 = tk.StringVar(value="R²: -")
         self.texto_resultado = tk.StringVar(value="")
 
         self.montar_interface()
@@ -270,8 +252,6 @@ class App:
 
         tk.Label(self.painel, textvariable=self.texto_equacao, font=("Calibri", 12),
                  wraplength=360, justify="left").pack(anchor="w", pady=(8, 0))
-        tk.Label(self.painel, textvariable=self.texto_r2,
-                 font=("Calibri", 12)).pack(anchor="w")
 
         tk.Label(self.painel, text="Utilizar o modelo encontrado:").pack(anchor="w", pady=(12, 0))
         linha = tk.Frame(self.painel)
@@ -318,7 +298,6 @@ class App:
         self.curva = None
         self.ponto_modelo = None
         self.texto_equacao.set("Equação: -")
-        self.texto_r2.set("R²: -")
         self.texto_resultado.set("")
         self.desenhar()
 
@@ -330,7 +309,6 @@ class App:
         opcao = self.opcao.get()
         try:
             coef = calcular_coeficientes(opcao, self.xs, self.ys)
-            r2 = calcular_r2(opcao, coef, self.xs, self.ys)
 
             # pontos da curva para o gráfico (200 pontos entre o menor e o maior x)
             xmin = min(self.xs)
@@ -351,7 +329,6 @@ class App:
         self.ponto_modelo = None
         self.texto_resultado.set("")
         self.texto_equacao.set("Equação: " + montar_equacao(opcao, coef, self.func, self.var))
-        self.texto_r2.set(f"R²: {r2:.6f}")
         self.desenhar()
 
     def usar_modelo(self):
